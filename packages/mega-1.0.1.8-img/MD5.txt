@@ -1,0 +1,2 @@
+6497db356023e4b92b96bccf2eda5c2a  update-os-mega-1.0.6.8.img
+f08c8c3ef58705466d41df3f0c0a7802  update-os-megas-1.0.1.8.img
