@@ -103,6 +103,29 @@ if [ "$PRINT_URL" -eq 1 ]; then
 fi
 
 # ---------------------------------------------------------------------------
+# 单次升级日志：/home/cat/mcu_ota_log/<版本>_<NTP时间>.log
+#   - 目录不存在则创建，属主 cat:cat（脚本以 root 跑，避免 cat 读不了）
+#   - 终端输出全部 tee 进该日志（deploy_mcu.sh 的 log() 也走 stdout，一并落盘）
+#   - 文件名时间取 NTP 同步后的 date（设备 RTC 会回退，必须用系统同步时间）
+# ---------------------------------------------------------------------------
+LOG_DIR="/home/cat/mcu_ota_log"
+if mkdir -p "$LOG_DIR" 2>/dev/null; then
+    _NTP_TS=$(date '+%Y%m%d_%H%M%S')       # 系统时钟已由 ntp 同步
+    _SYNC=$(timedatectl show -p SystemClockSynchronized --value 2>/dev/null || echo unknown)
+    RUN_LOG="$LOG_DIR/MCU_${VERSION}_${_NTP_TS}.log"
+    : > "$RUN_LOG" 2>/dev/null
+    chown cat:cat "$LOG_DIR" "$RUN_LOG" 2>/dev/null || true
+    chmod 755 "$LOG_DIR" 2>/dev/null || true
+    chmod 644 "$RUN_LOG" 2>/dev/null || true
+    exec > >(tee -a "$RUN_LOG") 2>&1
+    echo "[runUpdate] 单次升级日志: $RUN_LOG"
+    echo "[runUpdate] 记录时间(NTP): $(date '+%F %T %Z')  clock_sync=$_SYNC"
+else
+    echo "[runUpdate] WARN: 无法创建日志目录 $LOG_DIR，本次不落盘"
+    RUN_LOG=""
+fi
+
+# ---------------------------------------------------------------------------
 # DNS 劫持修复：部分设备把 raw.githubusercontent.com 解析到 0.0.0.0
 # 固定 GitHub raw 的 IP，避免测速误判 + 下载 Connection refused
 # 幂等：已存在正确条目则跳过；存在旧的 0.0.0.0 条目先移除再写入
