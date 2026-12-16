@@ -367,14 +367,15 @@ cleanup_and_exit() {
     done
     rm -f "$LOCK_FILE"
     # -----------------------------------------------------------------------
-    # 强制重启（成功/失败都重启，覆盖所有 cleanup_and_exit 出口）
+    # 重启系统（成功/失败都重启，覆盖所有 cleanup_and_exit 出口）
     #   目的：部分镜像升级后 Core/Device 无法拉起，靠整机重启恢复。
-    # ⚠️ reboot -f 等同 systemctl --force reboot，可能触发
-    #    "Kernel panic - Attempted to kill init!"， watchdog 一般会自动恢复。
+    # ⚠️ 2026-12-16 实测：reboot -f 在本机触发内核 Oops
+    #    (sys_reboot+0x194, Oops: 96000047)，概率性重启失败、uptime 不归零。
+    #    改回普通 reboot 走完整 shutdown，稳定可靠。
     # -----------------------------------------------------------------------
     if [ "${MCU_MODE:-0}" -eq 1 ]; then
-        echo "[runUpdate] cleanup code=$code，强制重启系统 (reboot -f)..."
-        sudo -n reboot -f
+        echo "[runUpdate] cleanup code=$code，重启系统 (reboot)..."
+        sudo -n reboot
     fi
     if [ "$code" -eq 0 ] && [ "$reboot_flag" = "reboot" ]; then
         echo "[DRY-RUN] 本应 reboot，已由强制重启处理"
